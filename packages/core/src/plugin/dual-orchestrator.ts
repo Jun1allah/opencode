@@ -30,6 +30,7 @@ import {
   type DualOrchestratorSettings,
 } from "./dual-orchestrator-core.js"
 
+const orchestratorID = Agent.ID.make("orchestrator")
 const planID = Agent.ID.make("plan")
 const exploreID = Agent.ID.make("explore")
 const generalID = Agent.ID.make("general")
@@ -130,6 +131,14 @@ export const Plugin = define({
       const expertRef = safeModelRef(initialSettings.expertModel)
 
       if (orchestratorRef) {
+        editor.update(orchestratorID, (item) => {
+          item.name = Agent.Name.make("Orchestrator")
+          item.description =
+            "Главный оркестратор (Gemini 4 Neon + точечный хирург GPT-6.3 Astra через consult_expert)."
+          item.mode = "primary"
+          if (!item.model) item.model = orchestratorRef
+        })
+        editor.default(orchestratorID)
         editor.update(Agent.defaultID, (item) => {
           if (!item.model) item.model = orchestratorRef
         })
@@ -165,9 +174,10 @@ export const Plugin = define({
       return Effect.void
     })
 
-    // 3. Добавляем встроенные правила оркестратора в системный промпт build и plan.
+    // 3. Добавляем встроенные правила оркестратора в системный промпт orchestrator, build и plan.
     yield* ctx.session.hook("context", (event) => {
-      if (event.agent !== Agent.defaultID && event.agent !== planID) return Effect.void
+      if (event.agent !== orchestratorID && event.agent !== Agent.defaultID && event.agent !== planID)
+        return Effect.void
       return Effect.gen(function* () {
         const settings = yield* currentSettings
         if (!settings.enabled) return
