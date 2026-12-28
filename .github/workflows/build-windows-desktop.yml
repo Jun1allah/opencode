@@ -23,7 +23,7 @@ permissions:
 env:
   CARGO_INCREMENTAL: "0"
   OPENCODE_VERSION: ${{ inputs.version || '2.6.7-dual.1' }}
-  OPENCODE_CHANNEL: "local"
+  OPENCODE_CHANNEL: "dev"
   OPENCODE_RUNE_VERSION: ${{ inputs.version || '2.6.7-dual.1' }}
   OPENCODE_RUNE_BUILD_CHANNEL: "dev"
   OPENCODE_NO_PGO: "1"
