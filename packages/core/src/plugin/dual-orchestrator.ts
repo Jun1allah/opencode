@@ -2,7 +2,7 @@ export * as DualOrchestratorPlugin from "./dual-orchestrator.js"
 
 import { SystemPart, ToolFailure } from "@opencode/ai/effect"
 import { define } from "@opencode/plugin/effect/plugin"
-import { Agent } from "@opencode/schema/agent"
+import { Agent } from "../agent.js"
 import { Model } from "@opencode/schema/model"
 import { Effect, Schema, Semaphore, Stream } from "effect"
 import path from "node:path"
