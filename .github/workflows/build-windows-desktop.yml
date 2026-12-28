@@ -1,0 +1,100 @@
+name: Build Windows Desktop (Dual Orchestrator)
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "Профиль сборки Rust (release-thin быстрее, release полная оптимизация)"
+        required: false
+        default: "release-thin"
+        type: choice
+        options:
+          - release-thin
+          - release
+      version:
+        description: "Версия сборки (например 2.6.7-dual.1)"
+        required: false
+        default: "2.6.7-dual.1"
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: "0"
+  OPENCODE_VERSION: ${{ inputs.version || '2.6.7-dual.1' }}
+  OPENCODE_CHANNEL: "local"
+  OPENCODE_RUNE_VERSION: ${{ inputs.version || '2.6.7-dual.1' }}
+  OPENCODE_RUNE_BUILD_CHANNEL: "dev"
+  OPENCODE_NO_PGO: "1"
+
+jobs:
+  build-windows-x64:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun 1.4.4
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Run dual-orchestrator unit tests
+        run: bun test packages/core/test/plugin/dual-orchestrator.test.ts
+
+      - name: Build Windows x64 CLI (opencode.exe with embedded plugin)
+        env:
+          OPENCODE_TARGET: "windows-x64"
+        run: bun run --cwd packages/cli script/build.ts --skip-install
+
+      - name: Verify built CLI binary
+        shell: pwsh
+        run: |
+          $cli = Join-Path $env:GITHUB_WORKSPACE "packages/cli/dist/cli-windows-x64/bin/opencode.exe"
+          if (-not (Test-Path -LiteralPath $cli)) {
+            throw "Не найден собранный CLI: $cli"
+          }
+          & $cli --version
+          Write-Host "CLI_PATH=$cli"
+
+      - name: Setup Rust toolchain (1.99.1)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.99.1"
+
+      - name: Stamp Windows desktop crate version
+        working-directory: packages/desktop
+        shell: bash
+        run: apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
+
+      - name: Build Windows Desktop installer with embedded dual-orchestrator CLI
+        working-directory: packages/desktop
+        shell: pwsh
+        env:
+          WIN_PROFILE: ${{ inputs.profile || 'release-thin' }}
+          OPENCODE_RUNE_BUNDLE_CLI: "1"
+        run: |
+          $cli = Join-Path $env:GITHUB_WORKSPACE "packages/cli/dist/cli-windows-x64/bin/opencode.exe"
+          $env:OPENCODE_RUNE_CLI_BIN = $cli
+          $out = Join-Path $env:RUNNER_TEMP "desktop-out"
+          pwsh apps/installer/scripts/package.ps1 -Out $out -Arch x64 -Profile $env:WIN_PROFILE -NoPgo
+          Get-ChildItem -LiteralPath $out | Format-Table Name,Length -AutoSize
+
+      - name: Collect standalone CLI alongside installer
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP "desktop-out"
+          Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE "packages/cli/dist/cli-windows-x64/bin/opencode.exe") -Destination (Join-Path $out "opencode.exe") -Force
+          Get-ChildItem -LiteralPath $out | Format-Table Name,Length -AutoSize
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencode-dual-windows-x64
+          path: ${{ runner.temp }}/desktop-out/*
+          retention-days: 30
