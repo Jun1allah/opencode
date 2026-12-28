@@ -30,7 +30,7 @@ env:
 
 jobs:
   build-windows-x64:
-    runs-on: windows-latest
+    runs-on: windows-2025
     timeout-minutes: 90
     steps:
       - name: Checkout repository
@@ -45,12 +45,17 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Run dual-orchestrator unit tests
-        run: bun test packages/core/test/plugin/dual-orchestrator.test.ts
+        working-directory: packages/core
+        run: bun test test/plugin/dual-orchestrator.test.ts
+
+      - name: Typecheck packages/core
+        working-directory: packages/core
+        run: bun run typecheck
 
       - name: Build Windows x64 CLI (opencode.exe with embedded plugin)
         env:
           OPENCODE_TARGET: "windows-x64"
-        run: bun run --cwd packages/cli script/build.ts --skip-install
+        run: bun run --cwd packages/cli script/build.ts --skip-install --skip-web-ui
 
       - name: Verify built CLI binary
         shell: pwsh

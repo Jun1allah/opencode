@@ -19,7 +19,7 @@ import {
   resolveProviderFallback,
   saveSessionAtomic,
   toPosixPath,
-} from "@opencode/core/plugin/dual-orchestrator-core"
+} from "../../src/plugin/dual-orchestrator-core"
 
 function makeSampleFile(): string {
   const lines: string[] = []
